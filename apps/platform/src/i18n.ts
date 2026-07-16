@@ -24,6 +24,79 @@ const resources = {
         login: "Login",
         profile: "Edit profile",
       },
+      landing: {
+        banner: {
+          lead: "Testnet simulation.",
+          body: "mUSD has no monetary value and records here grant no legal rights.",
+        },
+        nav: {
+          assets: "Assets",
+          transparency: "Transparency",
+          signIn: "Sign in",
+        },
+        hero: {
+          title: "Fund what your cooperative uses every day.",
+          lede: "Browse open campaigns, contribute mUSD from your own wallet, and track every document and distribution on chain.",
+          browseCta: "Browse campaigns",
+          howCta: "How it works",
+          imageAlt: "Members working in a cooperative production facility",
+          stats: {
+            contributed: "mUSD contributed",
+            funded: "assets funded",
+            members: "active members",
+          },
+        },
+        campaigns: {
+          title: "Campaigns",
+          status: {
+            funding: "Funding",
+            active: "Active",
+            failed: "Failed",
+          },
+        },
+        participate: {
+          title: "Participating takes four transactions.",
+          lede: "Everything is signed from your own wallet. The platform never holds your tokens or your keys.",
+          steps: {
+            register: {
+              title: "Connect a wallet and get registered",
+              body: "A cooperative administrator registers your wallet as an active member.",
+            },
+            faucet: {
+              title: "Claim demo tokens",
+              body: "The mUSD faucet issues 10,000 tokens per day for testing.",
+            },
+            contribute: {
+              title: "Approve and contribute",
+              body: "Approve the pool to spend your mUSD, then contribute to any open campaign.",
+            },
+            claim: {
+              title: "Claim your revenue share",
+              body: "When the asset earns, claim your proportional share whenever you like. It never expires.",
+            },
+          },
+        },
+        footer: {
+          chain: "Chain ID {{chainId}}",
+          pendingDeployment: "Contracts pending testnet deployment",
+          disclaimer:
+            "KopAsset is an educational simulation. mUSD is a valueless demo token. Records on this platform do not constitute legal cooperative membership, securities, ownership of any asset, or a right to real income. All revenue figures are simulated for demonstration.",
+        },
+      },
+      transparency: {
+        title: "Verify everything yourself.",
+        lede: "All three contracts will be verified on the block explorer. Read the source, replay the events, audit the accounting. No trust in this website required.",
+        chain: "Chain ID {{chainId}}",
+        roles: {
+          mockUsd: "Six-decimal ERC-20 demo token with a rate-limited faucet",
+          registry: "Member eligibility, stored as salted identifier hashes",
+          assetPool: "Campaign state machine, refunds, revenue accounting, claims",
+        },
+        notDeployed: "Not deployed yet",
+        viewSource: "View verified source",
+        verifyNote:
+          "Contract addresses appear here with explorer links once the public testnet release is deployed.",
+      },
       sidebar: {
         workspace: "Workspace",
       },

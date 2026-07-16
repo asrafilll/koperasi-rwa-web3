@@ -1,0 +1,18 @@
+# Lexa audit config.
+#
+# Ignored paths:
+# - packages/contracts/lib: vendored Foundry deps (OpenZeppelin, forge-std) as
+#   pinned git submodules — third-party code we never refactor.
+# - packages/ui/src/components: vendored shadcn components; linting is disabled
+#   for them in biome.json for the same reason.
+[audit.ignore]
+paths = ["packages/contracts/lib/**", "packages/ui/src/components/**"]
+
+[audit.rules]
+# architecture.cycle reports apps/admin/src/i18n.ts <-> apps/platform/src/i18n.ts,
+# but neither app imports the other (verified 2026-07: both files import only
+# @repo/i18n) — the graph conflates the two same-named app-local modules.
+"architecture.cycle" = "off"
+# Fan-in hotspots (shared button, users utils, i18n) are inherent to shared
+# modules; Lexa marks them Expected/RiskNote. Keep them out of the actionable set.
+"dependency.hotspot" = "off"

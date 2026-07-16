@@ -1,0 +1,58 @@
+# @repo/contracts
+
+Foundry project for the KopAsset smart contracts.
+
+- `MockUSD.sol` — 6-decimal demo ERC-20 with a rate-limited faucet (10,000 mUSD / 1-day cooldown). Testnet only.
+- `CooperativeRegistry.sol` — member eligibility registry; stores only salted member-ID hashes, never PII.
+- `CooperativeAssetPool.sol` — asset campaign state machine (funding, refunds; activation/revenue arrive in Phase 2).
+
+## Toolchain
+
+Requires Foundry `>= 1.7` (`solc 0.8.30`). Install with `foundryup` or `brew install foundry`.
+
+Dependencies are git submodules pinned to release tags (`lib/openzeppelin-contracts` v5.4.0, `lib/forge-std` v1.11.0). After cloning:
+
+```sh
+git submodule update --init --recursive
+```
+
+## Commands
+
+Run from `packages/contracts`:
+
+```sh
+forge build
+forge test
+forge fmt --check
+forge lint
+forge coverage
+forge snapshot
+```
+
+The pnpm scripts (`pnpm --filter @repo/contracts build|test|fmt:check|lint`) shell out to forge and no-op with a message when forge is not installed, so TS-only workflows keep working.
+
+## Layout
+
+```
+src/                  contracts
+test/unit/            exact behavior + revert paths
+test/fuzz/            randomized input properties
+test/invariant/       stateful invariant suites (Phase 2)
+script/               deploy scripts
+abi/                  exported ABIs for the TS workspace (Phase 2)
+```
+
+## Local deploy
+
+```sh
+anvil
+forge script script/DeployLocal.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
+```
+
+The script broadcasts with the default sender unless `DEPLOYER_PRIVATE_KEY` is set; pass `--private-key` with an Anvil dev key for local runs.
+
+## Design decisions
+
+- Contributions that would push a campaign past its target revert with `ExceedsTarget`; the UI reads `remainingCapacity(assetId)` and sends exact amounts.
+- Admin gating uses `Ownable2Step` (single co-op administrator for the MVP; multisig is a stretch goal).
+- No upgradeable proxies. Token and registry addresses are immutable in the pool.

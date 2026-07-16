@@ -7,6 +7,7 @@ pnpm workspace with:
 - `apps/admin`: React + Vite + TanStack Router file routes + TanStack Query.
 - `packages/api-client`: typed Hono RPC client shared by the frontend apps.
 - `packages/config`: typed server-side environment config.
+- `packages/contracts`: Foundry project with the KopAsset Solidity contracts (MockUSD, CooperativeRegistry, CooperativeAssetPool).
 - `packages/i18n`: i18next setup shared by the frontend apps.
 - `packages/logger`: Pino logger setup with OpenTelemetry-friendly trace fields.
 - `packages/storage`: S3-compatible object storage primitives.
@@ -20,6 +21,7 @@ Packages are source-only: they export their `.ts`/`.tsx` files directly and do n
 
 ```sh
 pnpm install
+git submodule update --init --recursive   # Foundry deps for packages/contracts
 cp .env.example .env
 docker compose -f docker-compose.dev.yaml up -d
 pnpm db:generate
@@ -41,7 +43,7 @@ pnpm --filter @repo/worker dev
 pnpm test
 ```
 
-This runs the base Vitest suites for API, Platform, Admin, and Worker.
+This runs the base Vitest suites for API, Platform, Admin, and Worker, plus the Foundry suite in `packages/contracts` when `forge` is installed (it no-ops with a message otherwise). See `packages/contracts/README.md` for contract-specific commands (`forge build`, `forge test`, local Anvil deploy).
 
 ## Auth and API Client
 

@@ -7,7 +7,8 @@ build
 .env.*
 !.env.example
 coverage
-docs
+docs/*
+!docs/contracts.md
 .lexa
 
 # Foundry

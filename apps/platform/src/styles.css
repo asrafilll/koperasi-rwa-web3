@@ -1,3 +1,13 @@
 #root {
   min-height: 100vh;
 }
+
+.marketing {
+  font-family: "Outfit", system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+.marketing .font-mono,
+.marketing code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}

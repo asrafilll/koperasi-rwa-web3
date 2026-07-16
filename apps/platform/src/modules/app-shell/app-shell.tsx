@@ -46,7 +46,7 @@ export function PlatformAppShell({ children }: { children: ReactNode }) {
   }
 
   const navItems = [
-    { icon: LayoutDashboardIcon, label: t("nav.dashboard"), to: "/" },
+    { icon: LayoutDashboardIcon, label: t("nav.dashboard"), to: "/dashboard" },
     { icon: UserRoundIcon, label: t("nav.profile"), to: "/profile" },
   ] as const;
 
@@ -57,7 +57,7 @@ export function PlatformAppShell({ children }: { children: ReactNode }) {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" asChild tooltip={t("nav.brand")}>
-                <Link to="/">
+                <Link to="/dashboard">
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sm font-semibold text-sidebar-primary-foreground">
                     <MonitorIcon className="size-4" />
                   </span>

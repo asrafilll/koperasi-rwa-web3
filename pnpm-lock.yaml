@@ -218,6 +218,8 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  packages/contracts: {}
+
   packages/i18n:
     dependencies:
       '@repo/ui':

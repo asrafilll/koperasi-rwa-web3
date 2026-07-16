@@ -7,3 +7,10 @@ build
 .env.*
 !.env.example
 coverage
+docs
+.lexa
+
+# Foundry
+packages/contracts/out
+packages/contracts/cache
+packages/contracts/broadcast

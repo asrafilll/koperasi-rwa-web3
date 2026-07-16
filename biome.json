@@ -17,7 +17,11 @@
       "!**/build",
       "!**/.turbo",
       "!**/.tanstack",
-      "!**/routeTree.gen.ts"
+      "!**/routeTree.gen.ts",
+      "!packages/contracts/lib",
+      "!packages/contracts/out",
+      "!packages/contracts/cache",
+      "!packages/contracts/broadcast"
     ]
   },
   "formatter": {

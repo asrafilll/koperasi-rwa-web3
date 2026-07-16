@@ -51,6 +51,7 @@ Revenue accounting: cumulative revenue-per-contribution-unit (`REWARD_PRECISION 
 | `apps/admin` | `@repo/admin` | Admin React app (port 4000). Same stack as platform. |
 | `packages/api-client` | `@repo/api-client` | Typed Hono RPC client shared by frontends. |
 | `packages/config` | `@repo/config` | Typed server-side env config. Add new env vars here, not via raw `process.env`. |
+| `packages/chain` | `@repo/chain` | Typed contract ABIs and shared Web3 types; chain/address clients arrive in later phases. |
 | `packages/ui` | `@repo/ui` | Shared shadcn components (linter disabled for `src/components/**`). |
 | `packages/storage` | `@repo/storage` | S3-compatible object storage (document uploads). |
 | `packages/worker` | `@repo/worker` | Redis + BullMQ worker. Home for the chain event indexer. |
@@ -87,6 +88,7 @@ Contracts:
 git submodule update --init --recursive   # once, after clone
 forge build && forge test          # run from packages/contracts
 forge fmt --check && forge lint
+pnpm --filter @repo/contracts export-abi
 anvil                              # local chain
 forge script script/DeployLocal.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
 ```

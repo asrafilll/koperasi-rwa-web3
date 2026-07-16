@@ -24,6 +24,11 @@ contract CooperativeAssetPoolFuzzTest is Test {
 
         deadline = uint64(block.timestamp + 30 days);
 
+        vm.startPrank(admin);
+        token.mint(admin, type(uint128).max);
+        token.approve(address(pool), type(uint256).max);
+        vm.stopPrank();
+
         for (uint256 i = 0; i < 5; i++) {
             address member = makeAddr(string(abi.encodePacked("member", i)));
             members.push(member);
@@ -123,5 +128,66 @@ contract CooperativeAssetPoolFuzzTest is Test {
 
         assertEq(token.balanceOf(address(pool)), 0);
         assertEq(pool.getAsset(assetId).totalContributed, 0);
+    }
+
+    /// @dev Claim order never changes aggregate solvency, and single-deposit dust
+    ///      is bounded by the number of contributors.
+    function testFuzz_RevenueClaimsNeverExceedDeposit(uint128 revenue, bool reverseOrder) public {
+        revenue = uint128(bound(revenue, 1, type(uint128).max));
+        uint256 assetId = _createActiveAsset();
+
+        vm.prank(admin);
+        pool.depositRevenue(assetId, revenue, keccak256("fuzz-report"));
+
+        address first = reverseOrder ? members[1] : members[0];
+        address second = reverseOrder ? members[0] : members[1];
+        _claimIfAvailable(assetId, first);
+        _claimIfAvailable(assetId, second);
+
+        uint256 claimed = pool.getAsset(assetId).totalRevenueClaimed;
+        assertLe(claimed, revenue);
+        assertLe(uint256(revenue) - claimed, 2);
+        assertGe(token.balanceOf(address(pool)), TARGET + uint256(revenue) - claimed);
+    }
+
+    /// @dev Interleaving deposits and claims cannot overpay a member or the asset as a whole.
+    function testFuzz_MultipleDepositsAndClaimOrderings(uint128 firstRevenue, uint128 secondRevenue)
+        public
+    {
+        firstRevenue = uint128(bound(firstRevenue, 1, type(uint128).max - 1));
+        secondRevenue = uint128(bound(secondRevenue, 1, type(uint128).max - firstRevenue));
+        uint256 assetId = _createActiveAsset();
+
+        vm.prank(admin);
+        pool.depositRevenue(assetId, firstRevenue, keccak256("first-report"));
+        _claimIfAvailable(assetId, members[0]);
+
+        vm.prank(admin);
+        pool.depositRevenue(assetId, secondRevenue, keccak256("second-report"));
+        _claimIfAvailable(assetId, members[1]);
+        _claimIfAvailable(assetId, members[0]);
+
+        CooperativeAssetPool.Asset memory asset = pool.getAsset(assetId);
+        uint256 deposited = uint256(firstRevenue) + secondRevenue;
+        assertEq(asset.totalRevenueDeposited, deposited);
+        assertLe(asset.totalRevenueClaimed, deposited);
+        assertGe(token.balanceOf(address(pool)), TARGET + deposited - asset.totalRevenueClaimed);
+    }
+
+    function _createActiveAsset() internal returns (uint256 assetId) {
+        vm.prank(admin);
+        assetId = pool.createAsset("ipfs://fuzz-revenue", TARGET, deadline);
+        vm.prank(members[0]);
+        pool.contribute(assetId, 40_000e6);
+        vm.prank(members[1]);
+        pool.contribute(assetId, 60_000e6);
+        vm.prank(admin);
+        pool.activateAsset(assetId, keccak256("acquisition-document"));
+    }
+
+    function _claimIfAvailable(uint256 assetId, address member) internal {
+        if (pool.claimableRevenue(assetId, member) == 0) return;
+        vm.prank(member);
+        pool.claimRevenue(assetId);
     }
 }

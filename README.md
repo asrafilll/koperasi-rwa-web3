@@ -7,6 +7,7 @@ pnpm workspace with:
 - `apps/admin`: React + Vite + TanStack Router file routes + TanStack Query.
 - `packages/api-client`: typed Hono RPC client shared by the frontend apps.
 - `packages/config`: typed server-side environment config.
+- `packages/chain`: typed contract ABIs and shared Web3 types.
 - `packages/contracts`: Foundry project with the KopAsset Solidity contracts (MockUSD, CooperativeRegistry, CooperativeAssetPool).
 - `packages/i18n`: i18next setup shared by the frontend apps.
 - `packages/logger`: Pino logger setup with OpenTelemetry-friendly trace fields.

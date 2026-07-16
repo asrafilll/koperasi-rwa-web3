@@ -13,8 +13,8 @@ fs_permissions = [{ access = "read-write", path = "./abi" }]
 runs = 512
 
 [profile.default.invariant]
-runs = 64
-depth = 64
+runs = 256
+depth = 15
 
 # block-timestamp: deadline comparisons are day-scale; second-level validator drift is immaterial.
 [lint]

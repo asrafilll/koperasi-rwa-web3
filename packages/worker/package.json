@@ -16,17 +16,26 @@
     "with-env": "dotenv -e ../../.env --",
     "dev": "pnpm with-env tsx watch src/main.ts",
     "start": "pnpm with-env tsx src/main.ts",
+    "indexer:sync": "pnpm with-env tsx src/sync.ts",
+    "indexer:resync": "pnpm with-env tsx src/resync.ts",
     "test": "vitest run",
+    "test:integration": "RUN_INTEGRATION=true vitest run src/indexer.integration.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^7.8.0",
+    "@prisma/client": "7.8.0",
+    "@repo/chain": "workspace:*",
     "@repo/config": "workspace:*",
     "@repo/logger": "workspace:*",
     "@repo/telemetry": "workspace:*",
-    "bullmq": "^5.79.1"
+    "bullmq": "^5.79.1",
+    "pg": "^8.22.0",
+    "viem": "^2.38.6"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",
+    "@types/pg": "^8.20.0",
     "tsx": "^4.22.4",
     "typescript": "^6.0.3"
   }

@@ -1,7 +1,10 @@
 import { getNodeAutoInstrumentations } from "@opentelemetry/auto-instrumentations-node";
+import { metrics } from "@opentelemetry/api";
+import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { NodeSDK } from "@opentelemetry/sdk-node";
+import { ConsoleMetricExporter, PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics";
 import { ConsoleSpanExporter } from "@opentelemetry/sdk-trace-base";
 import {
   ATTR_DEPLOYMENT_ENVIRONMENT_NAME,
@@ -18,6 +21,7 @@ export type TelemetryConfig = {
   environment: string;
   exporter: TelemetryExporter;
   otlpEndpoint?: string;
+  otlpMetricsEndpoint?: string;
   serviceNamespace?: string;
 };
 
@@ -35,6 +39,17 @@ export function startTelemetry({ config, serviceName }: StartTelemetryOptions) {
 
   sdk = new NodeSDK({
     instrumentations: [getNodeAutoInstrumentations()],
+    metricReaders: [
+      new PeriodicExportingMetricReader({
+        exporter:
+          config.exporter === "console"
+            ? new ConsoleMetricExporter()
+            : new OTLPMetricExporter({
+                headers: getTelemetryHeaders(config),
+                url: config.otlpMetricsEndpoint,
+              }),
+      }),
+    ],
     resource: resourceFromAttributes({
       [ATTR_DEPLOYMENT_ENVIRONMENT_NAME]: config.environment,
       [ATTR_SERVICE_NAME]: serviceName,
@@ -53,6 +68,10 @@ export function startTelemetry({ config, serviceName }: StartTelemetryOptions) {
   registerTelemetryShutdown();
 
   return sdk;
+}
+
+export function getTelemetryMeter(name: string) {
+  return metrics.getMeter(name);
 }
 
 export async function shutdownTelemetry() {

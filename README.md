@@ -1,4 +1,8 @@
-# Monorepo Template
+# KopAsset
+
+Testnet-only US cooperative productive-asset funding and simulated revenue distribution. MockUSD
+(`mUSD`) and onchain records have no monetary value and do not create legal membership,
+securities, asset ownership, or enforceable rights to income.
 
 pnpm workspace with:
 
@@ -14,7 +18,7 @@ pnpm workspace with:
 - `packages/storage`: S3-compatible object storage primitives.
 - `packages/telemetry`: OpenTelemetry Node SDK setup for API and worker services.
 - `packages/ui`: shadcn UI components shared by the apps.
-- `packages/worker`: Redis + BullMQ worker primitives.
+- `packages/worker`: Redis + BullMQ confirmation-aware chain event indexer.
 
 Packages are source-only: they export their `.ts`/`.tsx` files directly and do not have a build step.
 
@@ -24,6 +28,7 @@ Packages are source-only: they export their `.ts`/`.tsx` files directly and do n
 pnpm install
 git submodule update --init --recursive   # Foundry deps for packages/contracts
 cp .env.example .env
+# Set BETTER_AUTH_SECRET, MEMBER_DATA_ENCRYPTION_KEY, and MEMBER_ID_HASH_SALT.
 docker compose -f docker-compose.dev.yaml up -d
 pnpm db:generate
 pnpm db:migrate
@@ -44,11 +49,22 @@ pnpm --filter @repo/worker dev
 pnpm test
 ```
 
-This runs the base Vitest suites for API, Platform, Admin, and Worker, plus the Foundry suite in `packages/contracts` when `forge` is installed (it no-ops with a message otherwise). See `packages/contracts/README.md` for contract-specific commands (`forge build`, `forge test`, local Anvil deploy).
+This runs the base Vitest suites for API, Platform, Admin, and Worker, plus the Foundry suite in
+`packages/contracts` when `forge` is installed. The Postgres + Anvil integration suites are explicit:
+
+```sh
+pnpm --filter @repo/api test:integration
+pnpm --filter @repo/worker test:integration
+```
+
+See `packages/contracts/README.md` for contract-specific commands.
 
 ## Auth and API Client
 
-The API uses Better Auth for email/password auth, session cookies, and admin roles. Better Auth is mounted at `/api/auth/*`; custom API routes use Hono RPC types through `packages/api-client`.
+The API uses Better Auth for email/password admin auth, SIWE wallet auth, session cookies, and admin
+roles. Better Auth is mounted at `/api/auth/*`; wallet clients use `/api/auth/siwe/nonce` and
+`/api/auth/siwe/verify`. Nonces are single-use and signatures are bound to the configured domain and
+testnet chain. Custom API routes use Hono RPC types through `packages/api-client`.
 
 Frontend apps should use:
 
@@ -67,7 +83,10 @@ pnpm createsuperuser
 
 ## Storage
 
-`packages/storage` exports S3-compatible helpers for AWS S3, MinIO, Cloudflare R2, DigitalOcean Spaces, and similar providers.
+`packages/storage` holds private asset documents in S3-compatible storage. The development Compose
+stack starts MinIO at `localhost:19000` (console: `localhost:19001`) and creates a private `kopasset`
+bucket. The API validates size, MIME signature, and content type, computes SHA-256 server-side, and
+issues five-minute download URLs only to authenticated members or administrators.
 
 ```ts
 import { getStorageConfig } from "@repo/config";
@@ -83,6 +102,22 @@ await storage.putObject({
 ```
 
 Configure it with `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and optional endpoint/path-style/public URL variables in `.env`.
+
+## Chain indexer
+
+Configure `CHAIN_ID`, `CHAIN_RPC_URL`, the three server-side contract addresses, confirmation count,
+and start block in `.env`. Addresses come from the manual local/testnet deployment; they are never
+hardcoded. The worker processes finalized events in block/log order and stores a unique raw event at
+`(chainId, transactionHash, logIndex)` before applying its projection atomically.
+
+```sh
+pnpm --filter @repo/worker indexer:sync
+pnpm --filter @repo/worker indexer:resync
+```
+
+`indexer:resync` preserves admin-authored metadata, encrypted member records, uploads, and revenue
+reports while rebuilding chain-derived state. Member numbers use AES-256-GCM at rest; the separate
+deployment salt produces the `memberIdHash` used by the registry contract.
 
 ## Logging
 
@@ -119,6 +154,7 @@ For an OTLP HTTP collector:
 ENABLE_TELEMETRY=true
 TELEMETRY_EXPORTER=otlp
 TELEMETRY_EXPORTER_OTLP_ENDPOINT="https://collector.example.com/v1/traces"
+TELEMETRY_EXPORTER_OTLP_METRICS_ENDPOINT="https://collector.example.com/v1/metrics"
 TELEMETRY_API_KEY="..."
 TELEMETRY_API_KEY_HEADER="authorization"
 ```
@@ -145,6 +181,8 @@ The default local URLs are:
 - API health: `http://api.localhost/health`
 - Postgres with `docker-compose.dev.yaml`: `localhost:15432`
 - Redis with `docker-compose.dev.yaml`: `localhost:16379`
+- MinIO API with `docker-compose.dev.yaml`: `localhost:19000`
+- MinIO console with `docker-compose.dev.yaml`: `localhost:19001`
 
 For production, set the public addresses before building so the frontend bundle and auth settings point at the proxied API:
 

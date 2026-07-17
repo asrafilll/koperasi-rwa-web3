@@ -7,19 +7,35 @@ datasource db {
 }
 
 model User {
-  id            String    @id
-  name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  role          String?
-  banned        Boolean?
-  banReason     String?
-  banExpires    DateTime?
-  sessions      Session[]
-  accounts      Account[]
+  id                String          @id
+  name              String
+  email             String          @unique
+  emailVerified     Boolean         @default(false)
+  image             String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  role              String?
+  banned            Boolean?
+  banReason         String?
+  banExpires        DateTime?
+  sessions          Session[]
+  accounts          Account[]
+  walletAddresses   WalletAddress[]
+  members           Member[]
+  uploadedDocuments AssetDocument[]
+}
+
+model WalletAddress {
+  id        String   @id @default(cuid())
+  userId    String
+  address   String
+  chainId   Int
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([address, chainId])
+  @@index([userId])
 }
 
 model Session {
@@ -32,6 +48,8 @@ model Session {
   userAgent      String?
   userId         String
   impersonatedBy String?
+  walletAddress  String?
+  walletChainId  Int?
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
@@ -59,4 +77,207 @@ model Verification {
   expiresAt  DateTime
   createdAt  DateTime? @default(now())
   updatedAt  DateTime? @updatedAt
+}
+
+enum MemberStatus {
+  Pending
+  Active
+  Suspended
+}
+
+enum AssetStatus {
+  Draft
+  Funding
+  Funded
+  Failed
+  Active
+  Closed
+}
+
+model Member {
+  id                    String       @id @default(cuid())
+  userId                String?
+  chainId               Int
+  registryAddress       String
+  walletAddress         String
+  memberIdHash          String
+  encryptedMemberNumber String?
+  encryptionIv          String?
+  encryptionAuthTag     String?
+  displayName           String?
+  contactEmail          String?
+  status                MemberStatus @default(Pending)
+  registeredAt          DateTime?
+  sourceTxHash          String?
+  sourceBlockNumber     BigInt?
+  sourceLogIndex        Int?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  user                  User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([chainId, registryAddress, walletAddress])
+  @@index([userId])
+  @@index([memberIdHash])
+}
+
+model Asset {
+  id                    String          @id @default(cuid())
+  chainId               Int
+  poolAddress           String
+  assetId               BigInt?
+  metadataUri           String
+  title                 String
+  description           String
+  location              String
+  imageKey              String?
+  offchainManaged       Boolean         @default(true)
+  status                AssetStatus     @default(Draft)
+  targetAmount          BigInt
+  totalContributed      BigInt          @default(0)
+  totalRevenueDeposited BigInt          @default(0)
+  totalRevenueClaimed   BigInt          @default(0)
+  fundingDeadline       DateTime
+  activatedAt           DateTime?
+  sourceTxHash          String?
+  sourceBlockNumber     BigInt?
+  sourceLogIndex        Int?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  documents             AssetDocument[]
+  revenueReports        RevenueReport[]
+  contributions         Contribution[]
+  revenueClaims         RevenueClaim[]
+  refunds               Refund[]
+
+  @@unique([chainId, poolAddress, assetId])
+  @@index([chainId, poolAddress, status])
+}
+
+model AssetDocument {
+  id                String    @id @default(cuid())
+  assetDbId         String
+  uploaderUserId    String?
+  documentType      String
+  originalName      String?
+  contentType       String?
+  sizeBytes         Int?
+  storageKey        String?
+  contentHash       String
+  registeredAt      DateTime?
+  sourceTxHash      String?
+  sourceBlockNumber BigInt?
+  sourceLogIndex    Int?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  asset             Asset     @relation(fields: [assetDbId], references: [id], onDelete: Cascade)
+  uploader          User?     @relation(fields: [uploaderUserId], references: [id], onDelete: SetNull)
+
+  @@unique([assetDbId, contentHash, documentType])
+  @@index([assetDbId, createdAt])
+}
+
+model RevenueReport {
+  id                   String   @id @default(cuid())
+  assetDbId            String
+  periodStart          DateTime
+  periodEnd            DateTime
+  grossRevenue         BigInt
+  operatingCosts       BigInt
+  distributableRevenue BigInt
+  reportHash           String
+  notes                String?
+  sourceTxHash         String?
+  sourceBlockNumber    BigInt?
+  sourceLogIndex       Int?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  asset                Asset    @relation(fields: [assetDbId], references: [id], onDelete: Cascade)
+
+  @@unique([assetDbId, reportHash])
+  @@index([assetDbId, periodEnd])
+}
+
+model Contribution {
+  id              String       @id @default(cuid())
+  assetDbId       String
+  memberAddress   String
+  amount          BigInt
+  transactionHash String
+  blockNumber     BigInt
+  logIndex        Int
+  blockTimestamp  DateTime
+  indexedEventId  String       @unique
+  asset           Asset        @relation(fields: [assetDbId], references: [id], onDelete: Cascade)
+  indexedEvent    IndexedEvent @relation(fields: [indexedEventId], references: [id], onDelete: Cascade)
+
+  @@index([memberAddress, blockNumber])
+  @@index([assetDbId, blockNumber])
+}
+
+model RevenueClaim {
+  id              String       @id @default(cuid())
+  assetDbId       String
+  memberAddress   String
+  amount          BigInt
+  transactionHash String
+  blockNumber     BigInt
+  logIndex        Int
+  blockTimestamp  DateTime
+  indexedEventId  String       @unique
+  asset           Asset        @relation(fields: [assetDbId], references: [id], onDelete: Cascade)
+  indexedEvent    IndexedEvent @relation(fields: [indexedEventId], references: [id], onDelete: Cascade)
+
+  @@index([memberAddress, blockNumber])
+  @@index([assetDbId, blockNumber])
+}
+
+model Refund {
+  id              String       @id @default(cuid())
+  assetDbId       String
+  memberAddress   String
+  amount          BigInt
+  transactionHash String
+  blockNumber     BigInt
+  logIndex        Int
+  blockTimestamp  DateTime
+  indexedEventId  String       @unique
+  asset           Asset        @relation(fields: [assetDbId], references: [id], onDelete: Cascade)
+  indexedEvent    IndexedEvent @relation(fields: [indexedEventId], references: [id], onDelete: Cascade)
+
+  @@index([memberAddress, blockNumber])
+  @@index([assetDbId, blockNumber])
+}
+
+model IndexedEvent {
+  id              String        @id @default(cuid())
+  chainId         Int
+  contractAddress String
+  transactionHash String
+  logIndex        Int
+  blockNumber     BigInt
+  blockHash       String
+  blockTimestamp  DateTime
+  eventName       String
+  args            Json
+  createdAt       DateTime      @default(now())
+  contribution    Contribution?
+  revenueClaim    RevenueClaim?
+  refund          Refund?
+
+  @@unique([chainId, transactionHash, logIndex])
+  @@index([chainId, contractAddress, blockNumber, logIndex])
+}
+
+model IndexerState {
+  id                 String   @id @default(cuid())
+  chainId            Int
+  contractAddress    String
+  lastProcessedBlock BigInt
+  lastFinalizedBlock BigInt
+  cursorBlockHash    String
+  lastRunAt          DateTime @default(now())
+  lastError          String?
+  updatedAt          DateTime @updatedAt
+
+  @@unique([chainId, contractAddress])
 }

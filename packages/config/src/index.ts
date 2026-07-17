@@ -1,6 +1,7 @@
 import type { StorageConfig } from "@repo/storage";
 import type { TelemetryConfig, TelemetryExporter } from "@repo/telemetry";
 import { z } from "zod";
+import type { ContractAddress, ContractAddresses } from "@repo/chain";
 
 export type RuntimeEnv = "development" | "test" | "production";
 export type LogLevel = "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
@@ -11,6 +12,7 @@ const defaultDatabaseUrl =
 const defaultBetterAuthUrl = "http://localhost:8000";
 const defaultBetterAuthSecret = "dev-change-me";
 const productionSecretMinimumLength = 32;
+const addressSchema = z.string().regex(/^0x[a-fA-F0-9]{40}$/);
 
 const runtimeEnvSchema = z.enum(["development", "test", "production"]).default("development");
 const logLevelSchema = z
@@ -47,6 +49,18 @@ const serverEnvSchema = z
     BETTER_AUTH_SECRET: optionalStringSchema,
     BETTER_AUTH_URL: z.string().trim().url().default(defaultBetterAuthUrl),
     CLIENT_ORIGINS: z.string().trim().min(1).default(defaultClientOrigins),
+    CHAIN_ID: z.coerce.number().int().positive().default(31337),
+    CHAIN_RPC_URL: z.string().trim().url().default("http://127.0.0.1:8545"),
+    CHAIN_PUBLIC_RPC_URL: optionalStringSchema,
+    MOCK_USD_ADDRESS: optionalStringSchema,
+    REGISTRY_ADDRESS: optionalStringSchema,
+    ASSET_POOL_ADDRESS: optionalStringSchema,
+    INDEXER_CONFIRMATIONS: z.coerce.number().int().min(0).default(2),
+    INDEXER_START_BLOCK: z.coerce.bigint().nonnegative().default(0n),
+    INDEXER_REORG_WINDOW: z.coerce.number().int().positive().default(24),
+    INDEXER_INTERVAL_MS: z.coerce.number().int().min(1000).default(5000),
+    MEMBER_ID_HASH_SALT: optionalStringSchema,
+    MEMBER_DATA_ENCRYPTION_KEY: optionalStringSchema,
     DATABASE_URL: z.string().trim().min(1).default(defaultDatabaseUrl),
     ENABLE_TELEMETRY: booleanSchema.default(false),
     LOG_LEVEL: logLevelSchema,
@@ -55,6 +69,7 @@ const serverEnvSchema = z
     TELEMETRY_API_KEY_HEADER: z.string().trim().min(1).default("authorization"),
     TELEMETRY_EXPORTER: telemetryExporterSchema,
     TELEMETRY_EXPORTER_OTLP_ENDPOINT: optionalStringSchema,
+    TELEMETRY_EXPORTER_OTLP_METRICS_ENDPOINT: optionalStringSchema,
     TELEMETRY_SERVICE_NAMESPACE: optionalStringSchema,
   })
   .superRefine((env, context) => {
@@ -111,7 +126,51 @@ export const betterAuthConfig = {
   secret: env.BETTER_AUTH_SECRET ?? env.AUTH_SECRET ?? defaultBetterAuthSecret,
   trustedOrigins: parseCsv(env.CLIENT_ORIGINS),
   url: env.BETTER_AUTH_URL,
+  siweDomain: new URL(env.BETTER_AUTH_URL).host,
 } as const;
+
+export const chainConfig = {
+  chainId: env.CHAIN_ID,
+  publicRpcUrl: env.CHAIN_PUBLIC_RPC_URL ?? null,
+  rpcUrl: env.CHAIN_RPC_URL,
+} as const;
+
+export const indexerConfig = {
+  confirmations: env.INDEXER_CONFIRMATIONS,
+  intervalMs: env.INDEXER_INTERVAL_MS,
+  reorgWindow: env.INDEXER_REORG_WINDOW,
+  startBlock: env.INDEXER_START_BLOCK,
+} as const;
+
+export function getContractAddresses(): ContractAddresses {
+  return {
+    assetPool: parseAddress("ASSET_POOL_ADDRESS", env.ASSET_POOL_ADDRESS),
+    mockUsd: parseAddress("MOCK_USD_ADDRESS", env.MOCK_USD_ADDRESS),
+    registry: parseAddress("REGISTRY_ADDRESS", env.REGISTRY_ADDRESS),
+  };
+}
+
+export function getMemberSecurityConfig() {
+  const encryptionKey = env.MEMBER_DATA_ENCRYPTION_KEY;
+  const memberIdHashSalt = env.MEMBER_ID_HASH_SALT;
+
+  if (!encryptionKey || !memberIdHashSalt) {
+    throw new Error(
+      "MEMBER_DATA_ENCRYPTION_KEY and MEMBER_ID_HASH_SALT are required for member records.",
+    );
+  }
+
+  const decodedKey = Buffer.from(encryptionKey, "base64");
+  if (decodedKey.byteLength !== 32) {
+    throw new Error("MEMBER_DATA_ENCRYPTION_KEY must be a base64-encoded 32-byte key.");
+  }
+
+  if (memberIdHashSalt.length < 32) {
+    throw new Error("MEMBER_ID_HASH_SALT must be at least 32 characters.");
+  }
+
+  return { encryptionKey: decodedKey, memberIdHashSalt } as const;
+}
 
 export const databaseConfig = {
   url: env.DATABASE_URL,
@@ -133,6 +192,7 @@ export const telemetryConfig = {
   environment: env.NODE_ENV,
   exporter: env.TELEMETRY_EXPORTER as TelemetryExporter,
   otlpEndpoint: env.TELEMETRY_EXPORTER_OTLP_ENDPOINT,
+  otlpMetricsEndpoint: env.TELEMETRY_EXPORTER_OTLP_METRICS_ENDPOINT,
   serviceNamespace: env.TELEMETRY_SERVICE_NAMESPACE,
 } satisfies TelemetryConfig;
 
@@ -155,4 +215,13 @@ function parseCsv(value: string) {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+function parseAddress(name: string, value: string | undefined): ContractAddress {
+  const result = addressSchema.safeParse(value);
+  if (!result.success) {
+    throw new Error(`${name} must be configured as a valid EVM address.`);
+  }
+
+  return result.data as ContractAddress;
 }

@@ -1,4 +1,5 @@
 export * from "./abis";
+export * from "./client";
 
 export type ContractAddress = `0x${string}`;
 

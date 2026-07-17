@@ -1,4 +1,6 @@
 import type { Context, Next } from "hono";
+import { chainConfig } from "@repo/config";
+import { resolveMemberForUser } from "../members/resolve";
 import { auth, type AuthSession, type AuthUser } from "./auth";
 
 export type AuthVariables = {
@@ -25,4 +27,32 @@ export function requireAdmin(c: Context<{ Variables: AuthVariables }>) {
   }
 
   return user;
+}
+
+export function requireUser(c: Context<{ Variables: AuthVariables }>) {
+  return c.get("user");
+}
+
+export function requireWallet(c: Context<{ Variables: AuthVariables }>) {
+  const session = c.get("session");
+  const user = requireUser(c);
+  if (
+    !session?.walletAddress ||
+    session.walletChainId !== chainConfig.chainId ||
+    !user ||
+    session.userId !== user.id
+  ) {
+    return null;
+  }
+  return { address: session.walletAddress, chainId: session.walletChainId, user };
+}
+
+export async function requireMember(c: Context<{ Variables: AuthVariables }>) {
+  const wallet = requireWallet(c);
+  return wallet
+    ? resolveMemberForUser(wallet.user.id, {
+        requireOnchainMembership: true,
+        walletAddress: wallet.address,
+      })
+    : null;
 }

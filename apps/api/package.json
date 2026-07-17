@@ -14,6 +14,7 @@
     "db:studio": "pnpm with-env prisma studio",
     "start": "pnpm with-env tsx src/main.ts",
     "test": "vitest run",
+    "test:integration": "RUN_INTEGRATION=true vitest run src/modules/auth/siwe.integration.test.ts src/modules/assets/assets.integration.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -22,12 +23,15 @@
     "@hono/zod-validator": "^0.8.0",
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "7.8.0",
+    "@repo/chain": "workspace:*",
     "@repo/config": "workspace:*",
     "@repo/logger": "workspace:*",
+    "@repo/storage": "workspace:*",
     "@repo/telemetry": "workspace:*",
     "better-auth": "^1.6.20",
     "hono": "^4.12.26",
     "pg": "^8.22.0",
+    "viem": "^2.38.6",
     "zod": "^4.4.3"
   },
   "devDependencies": {
